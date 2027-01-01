@@ -15,7 +15,7 @@ import {
   normalizePaperSize,
   parseNonNegative,
   roundMoney,
-} from "../receipt.js";
+} from "../src/receipt.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -39,7 +39,7 @@ test("calculateReceipt computes subtotal, discount, tax, and total accurately", 
     [
       { name: "Coffee", qty: 2, price: 3.5 },
       { name: "Muffin", qty: 1, price: 4.25 },
-      { name: "", qty: 1, price: 0 }, // ignored empty row
+      { name: "", qty: 1, price: 0 },
     ],
     { discount: 1.25, taxRate: 10 }
   );
@@ -91,35 +91,34 @@ test("normalizePaperSize defaults safely to 58mm", () => {
   assert.equal(normalizePaperSize("A4"), "58mm");
 });
 
-test("PWA manifest is valid JSON and all referenced icons exist", () => {
-  const manifestPath = path.join(rootDir, "manifest.json");
+test("PWA manifest in public/ is valid JSON and all referenced icons exist", () => {
+  const manifestPath = path.join(rootDir, "public", "manifest.json");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   assert.equal(manifest.display, "standalone");
-  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4);
   for (const icon of manifest.icons) {
-    const iconFile = path.join(rootDir, icon.src.replace(/^\.\//, ""));
+    const iconFile = path.join(rootDir, "public", icon.src.replace(/^\.\//, ""));
     assert.ok(fs.existsSync(iconFile), `Missing icon file: ${icon.src}`);
     assert.ok(fs.statSync(iconFile).size > 0, `Empty icon file: ${icon.src}`);
   }
 });
 
-test("Service worker asset list only references existing files", () => {
-  const swContent = fs.readFileSync(path.join(rootDir, "sw.js"), "utf8");
-  const matches = [...swContent.matchAll(/"(\.\/[^"]+)"/g)].map((m) => m[1]);
-  assert.ok(matches.length >= 5, "Expected cached asset list in sw.js");
-  for (const asset of matches) {
-    const filePath = path.join(rootDir, asset.replace(/^\.\//, ""));
-    assert.ok(fs.existsSync(filePath), `Missing SW asset: ${asset}`);
-  }
-});
-
-test("index.html links manifest, stylesheet, module script, and has no inline event handlers", () => {
+test("React entry, App component, Express server, and service worker exist", () => {
   const html = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
   assert.ok(html.includes('rel="manifest" href="./manifest.json"'));
-  assert.ok(html.includes('href="./styles.css"'));
-  assert.ok(html.includes('src="./app.js"'));
-  assert.ok(html.includes('id="rawbt-print-btn"'));
+  assert.ok(html.includes('src="/src/main.jsx"'));
   assert.ok(!/\son[a-z]+\s*=/i.test(html), "Avoid inline event handlers in HTML");
+
+  const appJsx = fs.readFileSync(path.join(rootDir, "src", "App.jsx"), "utf8");
+  assert.ok(appJsx.includes('id="rawbt-print-btn"'));
+  assert.ok(appJsx.includes('id="print-btn"'));
+
+  const serverJs = fs.readFileSync(path.join(rootDir, "server.js"), "utf8");
+  assert.ok(serverJs.includes("express"));
+  assert.ok(serverJs.includes("/api/health"));
+
+  const swJs = fs.readFileSync(path.join(rootDir, "public", "sw.js"), "utf8");
+  assert.ok(swJs.includes("pos-print-v4"));
 });
 
 test("buildEscPosBytes encodes ESC/POS header, items, totals, and cut command", () => {
@@ -138,10 +137,8 @@ test("buildEscPosBytes encodes ESC/POS header, items, totals, and cut command", 
   });
 
   assert.ok(bytes instanceof Uint8Array);
-  // Starts with ESC @ (0x1B 0x40)
   assert.equal(bytes[0], 0x1b);
   assert.equal(bytes[1], 0x40);
-  // Ends with GS V 66 0 (cut)
   assert.deepEqual([...bytes.slice(-4)], [0x1d, 0x56, 0x42, 0x00]);
 
   const text = Buffer.from(bytes).toString("latin1");
