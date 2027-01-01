@@ -1,9 +1,13 @@
 package com.posprint.sunmi;
 
 import android.annotation.SuppressLint;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -16,7 +20,14 @@ import com.sunmi.peripheral.printer.InnerPrinterException;
 import com.sunmi.peripheral.printer.InnerPrinterManager;
 import com.sunmi.peripheral.printer.SunmiPrinterService;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
+
 public class MainActivity extends AppCompatActivity {
+
+    private static final String APP_HOST = "appassets.androidplatform.net";
+    private static final String APP_URL = "https://" + APP_HOST + "/index.html";
 
     private WebView webView;
     private volatile SunmiPrinterService sunmiPrinterService = null;
@@ -36,6 +47,20 @@ public class MainActivity extends AppCompatActivity {
         }
     };
 
+    private static String guessMimeType(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".html")) return "text/html";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".json")) return "application/json";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        return "application/octet-stream";
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,17 +72,45 @@ public class MainActivity extends AppCompatActivity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setAllowFileAccess(true);
-        settings.setAllowContentAccess(true);
+        settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || !APP_HOST.equalsIgnoreCase(uri.getHost())) {
+                    return super.shouldInterceptRequest(view, request);
+                }
+
+                String path = uri.getPath();
+                if (path == null || path.isEmpty() || "/".equals(path)) {
+                    path = "/index.html";
+                }
+                String assetPath = "www" + path;
+                try {
+                    InputStream stream = getAssets().open(assetPath);
+                    return new WebResourceResponse(guessMimeType(assetPath), "UTF-8", stream);
+                } catch (IOException e) {
+                    // Fallback to index.html for SPA routes.
+                    try {
+                        InputStream stream = getAssets().open("www/index.html");
+                        return new WebResourceResponse("text/html", "UTF-8", stream);
+                    } catch (IOException ignored) {
+                        return null;
+                    }
+                }
+            }
+        });
+
         webView.addJavascriptInterface(new SunmiPrinterBridge(), "SunmiPrinter");
 
         bindSunmiPrinter();
 
-        // Load bundled React build directly from APK assets (100% offline).
-        webView.loadUrl("file:///android_asset/www/index.html");
+        // Load bundled React app over a virtual HTTPS origin so ES modules
+        // (<script type="module" crossorigin>) and localStorage work with zero CORS errors.
+        webView.loadUrl(APP_URL);
     }
 
     private void bindSunmiPrinter() {
