@@ -192,27 +192,42 @@ export default function App() {
   };
 
   const handleRawBtPrint = () => {
-    const dateValue = receiptDate.trim() || formatTimestamp(new Date());
     if (!receiptDate.trim()) {
-      setReceiptDate(dateValue);
+      setReceiptDate(formatTimestamp(new Date()));
     }
-    const url = buildRawBtUrl({
-      paperSize: paper,
-      storeName: settings.storeName,
-      storeAddress: settings.storeAddress,
-      storePhone: settings.storePhone,
-      receiptNumber: settings.receiptNumber,
-      receiptDate: dateValue,
-      currency: settings.currency,
-      footerNote: settings.footerNote,
-      items,
-      discount,
-      taxRate: settings.taxRate,
-    });
-    window.location.href = url;
-    showToast("Sending to RawBT / Sunmi printer...");
+    showToast("Opening RawBT / Sunmi printer...");
     setTimeout(advanceReceiptNumberIfEnabled, 800);
   };
+
+  const rawBtUrl = useMemo(
+    () =>
+      buildRawBtUrl({
+        paperSize: paper,
+        storeName: settings.storeName,
+        storeAddress: settings.storeAddress,
+        storePhone: settings.storePhone,
+        receiptNumber: settings.receiptNumber,
+        receiptDate: receiptDate.trim() || formatTimestamp(new Date()),
+        currency: settings.currency,
+        footerNote: settings.footerNote,
+        items,
+        discount,
+        taxRate: settings.taxRate,
+      }),
+    [
+      paper,
+      settings.storeName,
+      settings.storeAddress,
+      settings.storePhone,
+      settings.receiptNumber,
+      settings.currency,
+      settings.footerNote,
+      settings.taxRate,
+      receiptDate,
+      items,
+      discount,
+    ]
+  );
 
   const handleInstall = async () => {
     if (!installPrompt) return;
@@ -514,14 +529,14 @@ export default function App() {
               <button type="submit" id="print-btn" className="btn btn-primary btn-lg">
                 Print Receipt
               </button>
-              <button
-                type="button"
+              <a
+                href={rawBtUrl}
                 id="rawbt-print-btn"
                 className="btn btn-secondary btn-lg"
                 onClick={handleRawBtPrint}
               >
                 Direct Print (Sunmi / RawBT)
-              </button>
+              </a>
               <button type="button" id="clear-items-btn" className="btn btn-ghost" onClick={resetReceipt}>
                 New Receipt
               </button>

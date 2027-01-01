@@ -257,11 +257,15 @@ export function bytesToBase64(bytes) {
 }
 
 /**
- * Build a RawBT URI for direct ESC/POS printing on Android POS devices (e.g. Sunmi V3).
+ * Build an Android Chrome Intent URI for direct ESC/POS printing via RawBT on Sunmi V3.
+ * Uses the official Chrome intent format with explicit package name for reliability.
  * @param {Parameters<typeof buildEscPosBytes>[0]} data
  * @returns {string}
  */
 export function buildRawBtUrl(data) {
   const base64 = bytesToBase64(buildEscPosBytes(data));
-  return `rawbt:data:text/plain;base64,${base64}`;
+  const fallback = encodeURIComponent(
+    "https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter"
+  );
+  return `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;S.browser_fallback_url=${fallback};end;`;
 }
