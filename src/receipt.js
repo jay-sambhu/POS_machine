@@ -264,8 +264,5 @@ export function bytesToBase64(bytes) {
  */
 export function buildRawBtUrl(data) {
   const base64 = bytesToBase64(buildEscPosBytes(data));
-  const fallback = encodeURIComponent(
-    "https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter"
-  );
-  return `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;S.browser_fallback_url=${fallback};end;`;
+  return `intent:base64,${base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
 }

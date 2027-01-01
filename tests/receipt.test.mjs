@@ -118,7 +118,7 @@ test("React entry, App component, Express server, and service worker exist", () 
   assert.ok(serverJs.includes("/api/health"));
 
   const swJs = fs.readFileSync(path.join(rootDir, "public", "sw.js"), "utf8");
-  assert.ok(swJs.includes("pos-print-v5"));
+  assert.ok(swJs.includes("pos-print-v6"));
 });
 
 test("buildEscPosBytes encodes ESC/POS header, items, totals, and cut command", () => {
@@ -157,7 +157,8 @@ test("buildRawBtUrl returns valid Android Chrome RawBT intent URI", () => {
     items: [{ name: "Pen", qty: 1, price: 2 }],
   });
   assert.ok(url.startsWith("intent:base64,"));
-  assert.ok(url.includes("#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;"));
+  assert.ok(url.includes("#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;"));
+  assert.ok(!url.includes("play.google.com"));
   const b64 = url.slice("intent:base64,".length, url.indexOf("#Intent;"));
   const decoded = Buffer.from(b64, "base64").toString("latin1");
   assert.ok(decoded.includes("Sunmi Shop"));
