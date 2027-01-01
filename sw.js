@@ -1,4 +1,4 @@
-const CACHE_NAME = "pos-print-v1";
+const CACHE_NAME = "pos-print-v2";
 const ASSETS = [
   "./",
   "./index.html",

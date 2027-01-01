@@ -116,6 +116,17 @@ function getSelectedPaperSize() {
   return fields.paper80.checked ? "80mm" : "58mm";
 }
 
+function updatePrintPageSize(size, heightMm = null) {
+  const paper = normalizePaperSize(size);
+  if (heightMm && Number.isFinite(heightMm) && heightMm > 0) {
+    printPageStyle.textContent = `@page { size: ${paper} ${Math.ceil(heightMm)}mm; margin: 0mm; }`;
+  } else {
+    // Use an explicit default roll length instead of "auto" because some browsers
+    // fall back to A4 when height is "auto".
+    printPageStyle.textContent = `@page { size: ${paper} 200mm; margin: 0mm; }`;
+  }
+}
+
 function applyPaperSize(size) {
   const paper = normalizePaperSize(size);
   fields.paper58.checked = paper === "58mm";
@@ -124,7 +135,7 @@ function applyPaperSize(size) {
   preview.root.classList.toggle("paper-58", paper === "58mm");
   preview.root.classList.toggle("paper-80", paper === "80mm");
   preview.widthLabel.textContent = paper;
-  printPageStyle.textContent = `@page { size: ${paper} auto; margin: 0; }`;
+  updatePrintPageSize(paper);
 }
 
 function createItemRow(item) {
@@ -308,6 +319,11 @@ function triggerPrint() {
   }
   renderPreview();
   saveSettings();
+  const rect = preview.root.getBoundingClientRect();
+  // Convert rendered px height to mm (96px = 25.4mm) and add feed buffer so
+  // browsers that ignore "@page { size: 58mm auto }" don't fall back to A4.
+  const heightMm = Math.max(80, (rect.height * 25.4) / 96 + 12);
+  updatePrintPageSize(getSelectedPaperSize(), heightMm);
   window.print();
 }
 
