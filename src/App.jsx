@@ -221,12 +221,34 @@ export default function App() {
       setReceiptDate(formatTimestamp(new Date()));
     }
 
-    // Inside the Sunmi Android wrapper APK, print directly via InnerPrinterManager.
+    // Inside the Sunmi Android wrapper APK, print directly via native InnerPrinterManager.
     if (hasSunmiBridge) {
       try {
-        const bytes = buildEscPosBytes(buildCurrentReceiptPayload());
-        const base64 = bytesToBase64(bytes);
-        const ok = window.SunmiPrinter.printRawBase64(base64);
+        let ok = false;
+        if (typeof window.SunmiPrinter.printReceiptJson === "function") {
+          const payload = {
+            storeName: settings.storeName.trim() || "My Shop",
+            storeAddress: settings.storeAddress.trim(),
+            storePhone: settings.storePhone.trim(),
+            receiptNumber: settings.receiptNumber.trim() ? `#${settings.receiptNumber.trim()}` : "-",
+            receiptDate: receiptDate.trim() || formatTimestamp(new Date()),
+            items: calc.lines.map((line) => ({
+              name: line.name || "Item",
+              qty: String(line.qty),
+              amount: formatMoney(line.total, currency),
+            })),
+            subtotal: formatMoney(calc.subtotal, currency),
+            discount: calc.discount > 0 ? `-${formatMoney(calc.discount, currency)}` : "",
+            taxLabel: calc.taxRate > 0 ? `Tax (${calc.taxRate}%)` : "",
+            tax: calc.taxRate > 0 ? formatMoney(calc.tax, currency) : "",
+            total: formatMoney(calc.total, currency),
+            footerNote: settings.footerNote.trim(),
+          };
+          ok = window.SunmiPrinter.printReceiptJson(JSON.stringify(payload));
+        } else {
+          const bytes = buildEscPosBytes(buildCurrentReceiptPayload());
+          ok = window.SunmiPrinter.printRawBase64(bytesToBase64(bytes));
+        }
         if (ok) {
           showToast("Printed on Sunmi internal printer");
           advanceReceiptNumberIfEnabled();

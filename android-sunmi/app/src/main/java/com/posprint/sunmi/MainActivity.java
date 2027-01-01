@@ -20,6 +20,9 @@ import com.sunmi.peripheral.printer.InnerPrinterException;
 import com.sunmi.peripheral.printer.InnerPrinterManager;
 import com.sunmi.peripheral.printer.SunmiPrinterService;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
@@ -139,6 +142,148 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public boolean isAvailable() {
             return sunmiPrinterService != null;
+        }
+
+        @JavascriptInterface
+        public boolean printReceiptJson(String jsonPayload) {
+            SunmiPrinterService service = sunmiPrinterService;
+            if (service == null) {
+                bindSunmiPrinter();
+                return false;
+            }
+            try {
+                JSONObject data = new JSONObject(jsonPayload);
+                String storeName = data.optString("storeName", "My Shop").trim();
+                if (storeName.isEmpty()) storeName = "My Shop";
+                String storeAddress = data.optString("storeAddress", "").trim();
+                String storePhone = data.optString("storePhone", "").trim();
+                String receiptNumber = data.optString("receiptNumber", "-").trim();
+                String receiptDate = data.optString("receiptDate", "").trim();
+                String subtotal = data.optString("subtotal", "0.00");
+                String discount = data.optString("discount", "");
+                String taxLabel = data.optString("taxLabel", "");
+                String tax = data.optString("tax", "");
+                String total = data.optString("total", "0.00");
+                String footerNote = data.optString("footerNote", "").trim();
+                JSONArray items = data.optJSONArray("items");
+
+                float bodySize = 20f;
+                String divider = "--------------------------------\n";
+
+                service.printerInit(null);
+                // Explicitly clear bold/underline via ESC/POS before native text calls.
+                service.sendRAWData(new byte[]{0x1B, 0x2D, 0x00, 0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00}, null);
+
+                // Store header (centered, clean size)
+                service.setAlignment(1, null);
+                service.setFontSize(26f, null);
+                service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
+                service.printText(storeName + "\n", null);
+                service.sendRAWData(new byte[]{0x1B, 0x45, 0x00}, null);
+
+                service.setFontSize(18f, null);
+                if (!storeAddress.isEmpty()) service.printText(storeAddress + "\n", null);
+                if (!storePhone.isEmpty()) service.printText(storePhone + "\n", null);
+
+                // Meta
+                service.setAlignment(0, null);
+                service.setFontSize(bodySize, null);
+                service.printText(divider, null);
+                service.printColumnsText(
+                    new String[]{"Receipt:", receiptNumber},
+                    new int[]{12, 20},
+                    new int[]{0, 2},
+                    null
+                );
+                service.printColumnsText(
+                    new String[]{"Date:", receiptDate},
+                    new int[]{8, 24},
+                    new int[]{0, 2},
+                    null
+                );
+                service.printText(divider, null);
+
+                // Items table
+                service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
+                service.printColumnsText(
+                    new String[]{"Item", "Qty", "Amt"},
+                    new int[]{16, 6, 10},
+                    new int[]{0, 2, 2},
+                    null
+                );
+                service.sendRAWData(new byte[]{0x1B, 0x45, 0x00}, null);
+                service.printText(divider, null);
+
+                if (items == null || items.length() == 0) {
+                    service.setAlignment(1, null);
+                    service.printText("No items\n", null);
+                    service.setAlignment(0, null);
+                } else {
+                    for (int i = 0; i < items.length(); i++) {
+                        JSONObject item = items.getJSONObject(i);
+                        service.printColumnsText(
+                            new String[]{
+                                item.optString("name", "Item"),
+                                item.optString("qty", "1"),
+                                item.optString("amount", "0.00")
+                            },
+                            new int[]{16, 6, 10},
+                            new int[]{0, 2, 2},
+                            null
+                        );
+                    }
+                }
+
+                service.printText(divider, null);
+
+                // Totals
+                service.printColumnsText(
+                    new String[]{"Subtotal", subtotal},
+                    new int[]{18, 14},
+                    new int[]{0, 2},
+                    null
+                );
+                if (!discount.isEmpty()) {
+                    service.printColumnsText(
+                        new String[]{"Discount", discount},
+                        new int[]{18, 14},
+                        new int[]{0, 2},
+                        null
+                    );
+                }
+                if (!tax.isEmpty()) {
+                    service.printColumnsText(
+                        new String[]{taxLabel, tax},
+                        new int[]{18, 14},
+                        new int[]{0, 2},
+                        null
+                    );
+                }
+
+                service.setFontSize(24f, null);
+                service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
+                service.printColumnsText(
+                    new String[]{"TOTAL", total},
+                    new int[]{12, 14},
+                    new int[]{0, 2},
+                    null
+                );
+                service.sendRAWData(new byte[]{0x1B, 0x45, 0x00}, null);
+
+                service.setFontSize(bodySize, null);
+                service.printText(divider, null);
+
+                if (!footerNote.isEmpty()) {
+                    service.setAlignment(1, null);
+                    service.setFontSize(18f, null);
+                    service.printText(footerNote + "\n", null);
+                }
+
+                service.lineWrap(4, null);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface
