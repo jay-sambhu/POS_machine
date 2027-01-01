@@ -118,7 +118,21 @@ test("React entry, App component, Express server, and service worker exist", () 
   assert.ok(serverJs.includes("/api/health"));
 
   const swJs = fs.readFileSync(path.join(rootDir, "public", "sw.js"), "utf8");
-  assert.ok(swJs.includes("pos-print-v6"));
+  assert.ok(swJs.includes("pos-print-v7"));
+
+  const sunmiJava = fs.readFileSync(
+    path.join(rootDir, "android-sunmi", "app", "src", "main", "java", "com", "posprint", "sunmi", "MainActivity.java"),
+    "utf8"
+  );
+  assert.ok(sunmiJava.includes("InnerPrinterManager"));
+  assert.ok(sunmiJava.includes("sendRAWData"));
+  assert.ok(sunmiJava.includes("SunmiPrinter"));
+
+  const manifestXml = fs.readFileSync(
+    path.join(rootDir, "android-sunmi", "app", "src", "main", "AndroidManifest.xml"),
+    "utf8"
+  );
+  assert.ok(manifestXml.includes("woyou.aidlservice.jiuiv5"));
 });
 
 test("buildEscPosBytes encodes ESC/POS header, items, totals, and cut command", () => {

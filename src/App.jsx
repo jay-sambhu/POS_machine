@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  buildEscPosBytes,
   buildRawBtUrl,
+  bytesToBase64,
   calculateReceipt,
   formatMoney,
   formatTimestamp,
@@ -178,11 +180,66 @@ export default function App() {
     });
   };
 
+  const hasSunmiBridge =
+    typeof window !== "undefined" &&
+    typeof window.SunmiPrinter === "object" &&
+    window.SunmiPrinter !== null &&
+    typeof window.SunmiPrinter.printRawBase64 === "function";
+
+  const buildCurrentReceiptPayload = useCallback(
+    () => ({
+      paperSize: paper,
+      storeName: settings.storeName,
+      storeAddress: settings.storeAddress,
+      storePhone: settings.storePhone,
+      receiptNumber: settings.receiptNumber,
+      receiptDate: receiptDate.trim() || formatTimestamp(new Date()),
+      currency: settings.currency,
+      footerNote: settings.footerNote,
+      items,
+      discount,
+      taxRate: settings.taxRate,
+    }),
+    [
+      paper,
+      settings.storeName,
+      settings.storeAddress,
+      settings.storePhone,
+      settings.receiptNumber,
+      settings.currency,
+      settings.footerNote,
+      settings.taxRate,
+      receiptDate,
+      items,
+      discount,
+    ]
+  );
+
   const handlePrint = (event) => {
     event.preventDefault();
     if (!receiptDate.trim()) {
       setReceiptDate(formatTimestamp(new Date()));
     }
+
+    // Inside the Sunmi Android wrapper APK, print directly via InnerPrinterManager.
+    if (hasSunmiBridge) {
+      try {
+        const bytes = buildEscPosBytes(buildCurrentReceiptPayload());
+        const base64 = bytesToBase64(bytes);
+        const ok = window.SunmiPrinter.printRawBase64(base64);
+        if (ok) {
+          showToast("Printed on Sunmi internal printer");
+          advanceReceiptNumberIfEnabled();
+          return;
+        }
+        showToast("Sunmi printer not ready — check paper & service");
+        return;
+      } catch (err) {
+        showToast(`Sunmi print error: ${err?.message || "unknown"}`);
+        return;
+      }
+    }
+
     const rect = receiptRef.current?.getBoundingClientRect();
     if (rect) {
       const heightMm = Math.max(80, (rect.height * 25.4) / 96 + 12);
@@ -199,35 +256,7 @@ export default function App() {
     setTimeout(advanceReceiptNumberIfEnabled, 800);
   };
 
-  const rawBtUrl = useMemo(
-    () =>
-      buildRawBtUrl({
-        paperSize: paper,
-        storeName: settings.storeName,
-        storeAddress: settings.storeAddress,
-        storePhone: settings.storePhone,
-        receiptNumber: settings.receiptNumber,
-        receiptDate: receiptDate.trim() || formatTimestamp(new Date()),
-        currency: settings.currency,
-        footerNote: settings.footerNote,
-        items,
-        discount,
-        taxRate: settings.taxRate,
-      }),
-    [
-      paper,
-      settings.storeName,
-      settings.storeAddress,
-      settings.storePhone,
-      settings.receiptNumber,
-      settings.currency,
-      settings.footerNote,
-      settings.taxRate,
-      receiptDate,
-      items,
-      discount,
-    ]
-  );
+  const rawBtUrl = useMemo(() => buildRawBtUrl(buildCurrentReceiptPayload()), [buildCurrentReceiptPayload]);
 
   const handleInstall = async () => {
     if (!installPrompt) return;
@@ -527,16 +556,18 @@ export default function App() {
 
             <div className="action-bar">
               <button type="submit" id="print-btn" className="btn btn-primary btn-lg">
-                Print Receipt
+                {hasSunmiBridge ? "Print (Sunmi Internal)" : "Print Receipt"}
               </button>
-              <a
-                href={rawBtUrl}
-                id="rawbt-print-btn"
-                className="btn btn-secondary btn-lg"
-                onClick={handleRawBtPrint}
-              >
-                Direct Print (Sunmi / RawBT)
-              </a>
+              {!hasSunmiBridge && (
+                <a
+                  href={rawBtUrl}
+                  id="rawbt-print-btn"
+                  className="btn btn-secondary btn-lg"
+                  onClick={handleRawBtPrint}
+                >
+                  Direct Print (Sunmi / RawBT)
+                </a>
+              )}
               <button type="button" id="clear-items-btn" className="btn btn-ghost" onClick={resetReceipt}>
                 New Receipt
               </button>
