@@ -1,4 +1,7 @@
 node_modules/
 dist/
+android-sunmi/.gradle/
+android-sunmi/build/
+android-sunmi/app/build/
 .env
 *.log
