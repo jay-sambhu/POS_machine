@@ -150,7 +150,19 @@ public class MainActivity extends AppCompatActivity {
             }
             try {
                 byte[] rawBytes = Base64.decode(base64Data, Base64.DEFAULT);
-                service.sendRAWData(rawBytes, null);
+                // Strip leading ESC @ (0x1B 0x40) so it does not reset setFontSize(22f).
+                int offset = 0;
+                if (rawBytes.length >= 2 && rawBytes[0] == 0x1B && rawBytes[1] == 0x40) {
+                    offset = 2;
+                }
+                byte[] payload = new byte[rawBytes.length - offset];
+                System.arraycopy(rawBytes, offset, payload, 0, payload.length);
+
+                service.printerInit(null);
+                // Force crisp compact 58mm thermal font (32 cols/line on Sunmi V3).
+                service.setFontSize(22f, null);
+                service.sendRAWData(new byte[]{0x1B, 0x2D, 0x00, 0x1D, 0x21, 0x00}, null);
+                service.sendRAWData(payload, null);
                 return true;
             } catch (Exception e) {
                 return false;

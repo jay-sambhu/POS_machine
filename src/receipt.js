@@ -173,15 +173,15 @@ export function buildEscPosBytes(data = {}) {
   const push = (...bytes) => out.push(...bytes);
   const line = (text = "") => push(...encodeAsciiLine(text));
 
-  // ESC @ - Initialize printer
-  push(0x1b, 0x40);
+  // ESC @ - Initialize printer, ESC - 0 - Underline off, GS ! 0 - Normal size
+  push(0x1b, 0x40, 0x1b, 0x2d, 0x00, 0x1d, 0x21, 0x00);
   // ESC a 1 - Align center
   push(0x1b, 0x61, 0x01);
-  // Bold on + Double height/width off for clean 58mm fit (double height only)
-  push(0x1b, 0x45, 0x01, 0x1d, 0x21, 0x01);
+  // Bold on for store name (normal height avoids Sunmi double-size sticking)
+  push(0x1b, 0x45, 0x01);
   line(String(data.storeName ?? "").trim() || "My Shop");
-  // Normal size + Bold off
-  push(0x1d, 0x21, 0x00, 0x1b, 0x45, 0x00);
+  // Bold off
+  push(0x1b, 0x45, 0x00);
 
   const address = String(data.storeAddress ?? "").trim();
   const phone = String(data.storePhone ?? "").trim();
