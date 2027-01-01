@@ -168,7 +168,8 @@ public class MainActivity extends AppCompatActivity {
                 JSONArray items = data.optJSONArray("items");
 
                 float bodySize = 8f;
-                String divider = "--------------------------------\n";
+                // At 8f on Sunmi V3 (48mm printable width), ~48 chars fit edge-to-edge.
+                String divider = "------------------------------------------------\n";
 
                 service.printerInit(null);
                 // Explicitly clear bold/underline via ESC/POS before native text calls.
@@ -185,34 +186,35 @@ public class MainActivity extends AppCompatActivity {
                 if (!storeAddress.isEmpty()) service.printText(storeAddress + "\n", null);
                 if (!storePhone.isEmpty()) service.printText(storePhone + "\n", null);
 
-                // Meta
+                // Meta (full 48-col width, no extra divider above/below)
                 service.setAlignment(0, null);
                 service.setFontSize(bodySize, null);
-                service.printText(divider, null);
+                service.printText("\n", null);
                 service.printColumnsText(
                     new String[]{"Receipt:", receiptNumber},
-                    new int[]{12, 20},
+                    new int[]{16, 32},
                     new int[]{0, 2},
                     null
                 );
                 service.printColumnsText(
                     new String[]{"Date:", receiptDate},
-                    new int[]{8, 24},
+                    new int[]{12, 36},
                     new int[]{0, 2},
                     null
                 );
+
+                // Single clean divider before items
                 service.printText(divider, null);
 
-                // Items table
+                // Items table (full 48-col width)
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
                 service.printColumnsText(
                     new String[]{"Item", "Qty", "Amt"},
-                    new int[]{16, 6, 10},
+                    new int[]{26, 8, 14},
                     new int[]{0, 2, 2},
                     null
                 );
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x00}, null);
-                service.printText(divider, null);
 
                 if (items == null || items.length() == 0) {
                     service.setAlignment(1, null);
@@ -227,26 +229,27 @@ public class MainActivity extends AppCompatActivity {
                                 item.optString("qty", "1"),
                                 item.optString("amount", "0.00")
                             },
-                            new int[]{16, 6, 10},
+                            new int[]{26, 8, 14},
                             new int[]{0, 2, 2},
                             null
                         );
                     }
                 }
 
+                // Single clean divider before totals
                 service.printText(divider, null);
 
-                // Totals
+                // Totals (full 48-col width)
                 service.printColumnsText(
                     new String[]{"Subtotal", subtotal},
-                    new int[]{18, 14},
+                    new int[]{26, 22},
                     new int[]{0, 2},
                     null
                 );
                 if (!discount.isEmpty()) {
                     service.printColumnsText(
                         new String[]{"Discount", discount},
-                        new int[]{18, 14},
+                        new int[]{26, 22},
                         new int[]{0, 2},
                         null
                     );
@@ -254,29 +257,27 @@ public class MainActivity extends AppCompatActivity {
                 if (!tax.isEmpty()) {
                     service.printColumnsText(
                         new String[]{taxLabel, tax},
-                        new int[]{18, 14},
+                        new int[]{26, 22},
                         new int[]{0, 2},
                         null
                     );
                 }
 
+                // TOTAL at 10f (~38 chars across 48mm)
                 service.setFontSize(10f, null);
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
                 service.printColumnsText(
                     new String[]{"TOTAL", total},
-                    new int[]{12, 14},
+                    new int[]{18, 20},
                     new int[]{0, 2},
                     null
                 );
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x00}, null);
 
-                service.setFontSize(bodySize, null);
-                service.printText(divider, null);
-
                 if (!footerNote.isEmpty()) {
                     service.setAlignment(1, null);
                     service.setFontSize(6f, null);
-                    service.printText(footerNote + "\n", null);
+                    service.printText("\n" + footerNote + "\n", null);
                 }
 
                 service.lineWrap(4, null);
