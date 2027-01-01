@@ -123,3 +123,145 @@ export function incrementReceiptNumber(current) {
 export function normalizePaperSize(value) {
   return value === "80mm" ? "80mm" : "58mm";
 }
+
+function padTwoColumn(left, right, width) {
+  const safeLeft = String(left ?? "");
+  const safeRight = String(right ?? "");
+  const space = Math.max(1, width - safeLeft.length - safeRight.length);
+  if (safeLeft.length + 1 + safeRight.length <= width) {
+    return safeLeft + " ".repeat(space) + safeRight;
+  }
+  const maxLeft = Math.max(1, width - safeRight.length - 1);
+  return `${safeLeft.slice(0, maxLeft)} ${safeRight}`;
+}
+
+function encodeAsciiLine(text) {
+  // Strip non-ASCII chars for universal ESC/POS compatibility across thermal printers.
+  const clean = String(text ?? "").replace(/[^\x20-\x7E]/g, " ");
+  return Array.from(`${clean}\n`, (ch) => ch.charCodeAt(0));
+}
+
+/**
+ * Build raw ESC/POS bytes for 58mm (32 cols) or 80mm (48 cols) thermal printers.
+ * Works cleanly on Sunmi V3 built-in 58mm printer via RawBT.
+ * @param {{
+ *   paperSize?: string,
+ *   storeName?: string,
+ *   storeAddress?: string,
+ *   storePhone?: string,
+ *   receiptNumber?: string,
+ *   receiptDate?: string,
+ *   currency?: string,
+ *   footerNote?: string,
+ *   items?: Array<{name?: string, qty?: number|string, price?: number|string}>,
+ *   discount?: number|string,
+ *   taxRate?: number|string,
+ * }} data
+ * @returns {Uint8Array}
+ */
+export function buildEscPosBytes(data = {}) {
+  const paper = normalizePaperSize(data.paperSize);
+  const cols = paper === "80mm" ? 48 : 32;
+  const currency = String(data.currency ?? "$").trim();
+  const divider = "-".repeat(cols);
+  const calc = calculateReceipt(data.items, {
+    discount: data.discount,
+    taxRate: data.taxRate,
+  });
+
+  const out = [];
+  const push = (...bytes) => out.push(...bytes);
+  const line = (text = "") => push(...encodeAsciiLine(text));
+
+  // ESC @ - Initialize printer
+  push(0x1b, 0x40);
+  // ESC a 1 - Align center
+  push(0x1b, 0x61, 0x01);
+  // Bold on + Double height/width off for clean 58mm fit (double height only)
+  push(0x1b, 0x45, 0x01, 0x1d, 0x21, 0x01);
+  line(String(data.storeName ?? "").trim() || "My Shop");
+  // Normal size + Bold off
+  push(0x1d, 0x21, 0x00, 0x1b, 0x45, 0x00);
+
+  const address = String(data.storeAddress ?? "").trim();
+  const phone = String(data.storePhone ?? "").trim();
+  if (address) line(address);
+  if (phone) line(phone);
+
+  // Align left
+  push(0x1b, 0x61, 0x00);
+  line(divider);
+  const recNo = String(data.receiptNumber ?? "").trim();
+  line(padTwoColumn("Receipt:", recNo ? `#${recNo}` : "-", cols));
+  line(padTwoColumn("Date:", String(data.receiptDate ?? "").trim() || formatTimestamp(new Date()), cols));
+  line(divider);
+
+  // Items header
+  line(padTwoColumn("Item (Qty)", "Amt", cols));
+  line(divider);
+
+  if (calc.lines.length === 0) {
+    push(0x1b, 0x61, 0x01);
+    line("No items");
+    push(0x1b, 0x61, 0x00);
+  } else {
+    for (const item of calc.lines) {
+      const label = `${item.name || "Item"} x${item.qty}`;
+      line(padTwoColumn(label, formatMoney(item.total, currency), cols));
+    }
+  }
+
+  line(divider);
+  line(padTwoColumn("Subtotal", formatMoney(calc.subtotal, currency), cols));
+  if (calc.discount > 0) {
+    line(padTwoColumn("Discount", `-${formatMoney(calc.discount, currency)}`, cols));
+  }
+  if (calc.taxRate > 0) {
+    line(padTwoColumn(`Tax (${calc.taxRate}%)`, formatMoney(calc.tax, currency), cols));
+  }
+
+  // Bold TOTAL
+  push(0x1b, 0x45, 0x01);
+  line(padTwoColumn("TOTAL", formatMoney(calc.total, currency), cols));
+  push(0x1b, 0x45, 0x00);
+
+  line(divider);
+  const footer = String(data.footerNote ?? "").trim();
+  if (footer) {
+    push(0x1b, 0x61, 0x01);
+    for (const fLine of footer.split(/\r?\n/)) {
+      line(fLine);
+    }
+  }
+
+  // Feed paper for Sunmi tear-off & partial cut (ignored safely if no cutter)
+  line("");
+  line("");
+  line("");
+  push(0x1d, 0x56, 0x42, 0x00);
+
+  return new Uint8Array(out);
+}
+
+/**
+ * Convert a Uint8Array to Base64 in both browser and Node.js.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ */
+export function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+/**
+ * Build a RawBT URI for direct ESC/POS printing on Android POS devices (e.g. Sunmi V3).
+ * @param {Parameters<typeof buildEscPosBytes>[0]} data
+ * @returns {string}
+ */
+export function buildRawBtUrl(data) {
+  const base64 = bytesToBase64(buildEscPosBytes(data));
+  return `rawbt:data:text/plain;base64,${base64}`;
+}

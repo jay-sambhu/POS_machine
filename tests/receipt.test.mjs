@@ -5,6 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  buildEscPosBytes,
+  buildRawBtUrl,
+  bytesToBase64,
   calculateReceipt,
   formatMoney,
   formatTimestamp,
@@ -115,5 +118,51 @@ test("index.html links manifest, stylesheet, module script, and has no inline ev
   assert.ok(html.includes('rel="manifest" href="./manifest.json"'));
   assert.ok(html.includes('href="./styles.css"'));
   assert.ok(html.includes('src="./app.js"'));
+  assert.ok(html.includes('id="rawbt-print-btn"'));
   assert.ok(!/\son[a-z]+\s*=/i.test(html), "Avoid inline event handlers in HTML");
+});
+
+test("buildEscPosBytes encodes ESC/POS header, items, totals, and cut command", () => {
+  const bytes = buildEscPosBytes({
+    paperSize: "58mm",
+    storeName: "Test Cafe",
+    storeAddress: "Main Rd",
+    storePhone: "12345",
+    receiptNumber: "0007",
+    receiptDate: "2027-01-01 11:15",
+    currency: "$",
+    items: [{ name: "Tea", qty: 2, price: 1.5 }],
+    discount: 0.5,
+    taxRate: 10,
+    footerNote: "Visit again!",
+  });
+
+  assert.ok(bytes instanceof Uint8Array);
+  // Starts with ESC @ (0x1B 0x40)
+  assert.equal(bytes[0], 0x1b);
+  assert.equal(bytes[1], 0x40);
+  // Ends with GS V 66 0 (cut)
+  assert.deepEqual([...bytes.slice(-4)], [0x1d, 0x56, 0x42, 0x00]);
+
+  const text = Buffer.from(bytes).toString("latin1");
+  assert.ok(text.includes("Test Cafe"));
+  assert.ok(text.includes("Tea x2"));
+  assert.ok(text.includes("$3.00"));
+  assert.ok(text.includes("TOTAL"));
+  assert.ok(text.includes("$2.75"));
+  assert.ok(text.includes("Visit again!"));
+});
+
+test("buildRawBtUrl returns valid rawbt base64 URI", () => {
+  const url = buildRawBtUrl({
+    paperSize: "58mm",
+    storeName: "Sunmi Shop",
+    items: [{ name: "Pen", qty: 1, price: 2 }],
+  });
+  assert.ok(url.startsWith("rawbt:data:text/plain;base64,"));
+  const b64 = url.replace("rawbt:data:text/plain;base64,", "");
+  const decoded = Buffer.from(b64, "base64").toString("latin1");
+  assert.ok(decoded.includes("Sunmi Shop"));
+  assert.ok(decoded.includes("Pen x1"));
+  assert.equal(bytesToBase64(new Uint8Array([65, 66, 67])), "QUJD");
 });

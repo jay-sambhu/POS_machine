@@ -1,4 +1,5 @@
 import {
+  buildRawBtUrl,
   calculateReceipt,
   formatMoney,
   formatTimestamp,
@@ -30,6 +31,7 @@ const form = document.getElementById("receipt-form");
 const printPageStyle = document.getElementById("print-page-style");
 const itemsContainer = document.getElementById("items-container");
 const addItemBtn = document.getElementById("add-item-btn");
+const rawBtPrintBtn = document.getElementById("rawbt-print-btn");
 const clearItemsBtn = document.getElementById("clear-items-btn");
 const installBtn = document.getElementById("install-btn");
 const connectionStatus = document.getElementById("connection-status");
@@ -327,6 +329,42 @@ function triggerPrint() {
   window.print();
 }
 
+function advanceReceiptNumberIfEnabled() {
+  if (fields.autoIncrement.checked) {
+    fields.receiptNumber.value = incrementReceiptNumber(fields.receiptNumber.value);
+    fields.receiptDate.value = formatTimestamp(new Date());
+    saveSettings();
+    renderPreview();
+    showToast(`Next receipt: #${fields.receiptNumber.value}`);
+  }
+}
+
+function triggerRawBtPrint() {
+  if (!fields.receiptDate.value.trim()) {
+    fields.receiptDate.value = formatTimestamp(new Date());
+  }
+  renderPreview();
+  saveSettings();
+
+  const url = buildRawBtUrl({
+    paperSize: getSelectedPaperSize(),
+    storeName: fields.storeName.value,
+    storeAddress: fields.storeAddress.value,
+    storePhone: fields.storePhone.value,
+    receiptNumber: fields.receiptNumber.value,
+    receiptDate: fields.receiptDate.value,
+    currency: fields.currency.value,
+    footerNote: fields.footerNote.value,
+    items,
+    discount: fields.discount.value,
+    taxRate: fields.taxRate.value,
+  });
+
+  window.location.href = url;
+  showToast("Sending to RawBT / Sunmi printer...");
+  setTimeout(advanceReceiptNumberIfEnabled, 800);
+}
+
 function updateConnectionStatus() {
   const online = navigator.onLine;
   connectionStatus.textContent = online ? "Online" : "Offline Ready";
@@ -413,6 +451,10 @@ function init() {
 
   addItemBtn.addEventListener("click", () => addNewItem("", "1", "", true));
 
+  rawBtPrintBtn.addEventListener("click", () => {
+    triggerRawBtPrint();
+  });
+
   clearItemsBtn.addEventListener("click", () => {
     resetItems();
     showToast("Started a new receipt");
@@ -423,15 +465,7 @@ function init() {
     triggerPrint();
   });
 
-  window.addEventListener("afterprint", () => {
-    if (fields.autoIncrement.checked) {
-      fields.receiptNumber.value = incrementReceiptNumber(fields.receiptNumber.value);
-      fields.receiptDate.value = formatTimestamp(new Date());
-      saveSettings();
-      renderPreview();
-      showToast(`Next receipt: #${fields.receiptNumber.value}`);
-    }
-  });
+  window.addEventListener("afterprint", advanceReceiptNumberIfEnabled);
 
   // Start with one blank item row ready for fast entry
   addNewItem("", "1", "", false);
