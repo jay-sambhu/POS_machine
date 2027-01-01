@@ -167,7 +167,7 @@ public class MainActivity extends AppCompatActivity {
                 String footerNote = data.optString("footerNote", "").trim();
                 JSONArray items = data.optJSONArray("items");
 
-                float bodySize = 20f;
+                float bodySize = 8f;
                 String divider = "--------------------------------\n";
 
                 service.printerInit(null);
@@ -176,12 +176,12 @@ public class MainActivity extends AppCompatActivity {
 
                 // Store header (centered, clean size)
                 service.setAlignment(1, null);
-                service.setFontSize(26f, null);
+                service.setFontSize(10f, null);
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
                 service.printText(storeName + "\n", null);
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x00}, null);
 
-                service.setFontSize(18f, null);
+                service.setFontSize(6f, null);
                 if (!storeAddress.isEmpty()) service.printText(storeAddress + "\n", null);
                 if (!storePhone.isEmpty()) service.printText(storePhone + "\n", null);
 
@@ -260,7 +260,7 @@ public class MainActivity extends AppCompatActivity {
                     );
                 }
 
-                service.setFontSize(24f, null);
+                service.setFontSize(10f, null);
                 service.sendRAWData(new byte[]{0x1B, 0x45, 0x01}, null);
                 service.printColumnsText(
                     new String[]{"TOTAL", total},
@@ -275,7 +275,7 @@ public class MainActivity extends AppCompatActivity {
 
                 if (!footerNote.isEmpty()) {
                     service.setAlignment(1, null);
-                    service.setFontSize(18f, null);
+                    service.setFontSize(6f, null);
                     service.printText(footerNote + "\n", null);
                 }
 
