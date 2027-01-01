@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#111827"/>
+  <!-- Printer body -->
+  <rect x="96" y="180" width="320" height="176" rx="28" fill="#374151"/>
+  <rect x="128" y="208" width="256" height="16" rx="8" fill="#9ca3af"/>
+  <!-- Top paper slot -->
+  <rect x="156" y="96" width="200" height="96" rx="12" fill="#f9fafb"/>
+  <!-- Receipt coming out bottom -->
+  <path d="M156 300 h200 v118 l-16-12 -16 12 -16-12 -16 12 -16-12 -16 12 -16-12 -16 12 -16-12 -16 12 -16-12 -16 12 -16-12 -12 9 z" fill="#ffffff"/>
+  <rect x="180" y="324" width="152" height="12" rx="6" fill="#111827"/>
+  <rect x="180" y="350" width="112" height="10" rx="5" fill="#6b7280"/>
+  <rect x="180" y="372" width="136" height="10" rx="5" fill="#6b7280"/>
+  <!-- Status LED -->
+  <circle cx="372" cy="252" r="10" fill="#10b981"/>
+</svg>
